@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>⏳ 베버루 공식 & 실측 데이터 연동 모래시계 대시보드 (속도 조절 추가)</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --bg-color: #0b0f19;
+            --card-bg: #151f32;
+            --border-color: #24344d;
+            --accent-purple: #a855f7;
+            --accent-sand: #eab308;
+            --text-main: #f8fafc;
+            --text-muted: #64748b;
+        }
+
+        *, *::before, *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            padding: 2rem;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 2rem;
+            padding-bottom: 1rem;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        header h1 {
+            font-size: 2.2rem;
+            font-weight: 800;
+            background: linear-gradient(to right, #3b82f6, #a855f7, #f43f5e);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 0.5rem;
+        }
+
+        .controls {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+            flex-wrap: wrap;
+        }
+
+        .control-group {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        button, select {
+            background-color: var(--card-bg);
+            color: var(--text-main);
+            border: 1px solid var(--border-color);
+            padding: 0.75rem 1.5rem;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        button:hover, select:hover {
+            border-color: var(--accent-purple);
+            box-shadow: 0 0 10px rgba(168, 85, 247, 0.3);
+        }
+
+        select {
+            padding-right: 2.5rem;
+            outline: none;
+        }
+
+        /* 슬라이더 스타일 */
+        input[type="range"] {
+            -webkit-appearance: none;
+            width: 150px;
+            height: 6px;
+            background: var(--border-color);
+            border-radius: 5px;
+            outline: none;
+            cursor: pointer;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 5px;
+            background: var(--accent-purple);
+            cursor: pointer;
+            transition: transform 0.1s;
+        }
+
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+        }
+
+        .speed-val {
+            font-weight: bold;
+            color: var(--accent-purple);
+            min-width: 45px;
+        }
+
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+        }
+
+        @media (max-width: 900px) {
+            .dashboard-grid { grid-template-columns: 1fr; }
+        }
+
+        .card {
+            background-color: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 1.5rem;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .card h2 {
+            font-size: 1.15rem;
+            margin-bottom: 1.5rem;
+            padding-bottom: 0.5rem;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .canvas-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-grow: 1;
+            background: #090d16;
+            border-radius: 12px;
+            padding: 1rem;
+            position: relative;
+        }
+
+        canvas#hourglassCanvas {
+            background-color: #090d16;
+        }
+
+        .chart-container {
+            position: relative;
+            width: 100%;
+            height: 450px;
+        }
+
+        .hud-text {
+            color: var(--accent-purple);
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <header>
+            <h1>⏳ HOURGLASS PHYSICS LAB</h1>
+            <p>실제 실험 데이터 기반 실시간 데이터 연동 시뮬레이터</p>
+        </header>
+
+        <div class="controls">
+            <div class="control-group">
+                <label for="trialSelect" style="font-size: 14px; color: var(--text-muted);">데이터 선택: </label>
+                <select id="trialSelect" onchange="changeTrial()">
+                    <option value="avg">전체 차수 평균값</option>
+                    <option value="1">1차 데이터</option>
+                    <option value="2">2차 데이터</option>
+                    <option value="3">3차 데이터</option>
+                    <option value="4">4차 데이터</option>
+                    <option value="8">8차 데이터</option>
+                    <option value="10">10차 데이터</option>
+                    <option value="11">11차 데이터</option>
+                    <option value="12">12차 데이터</option>
+                    <option value="13">13차 데이터</option>
+                    <option value="14">14차 데이터</option>
+                    <option value="15">15차 데이터</option>
+                    <option value="16">16차 데이터</option>
+                    <option value="17">17차 데이터</option>
+                    <option value="18">18차 데이터</option>
+                </select>
+            </div>
+
+            <div class="control-group">
+                <label for="speedSlider" style="font-size: 14px; color: var(--text-muted);">재생 속도: </label>
+                <input type="range" id="speedSlider" min="0.25" max="2" step="0.25" value="1" oninput="updateSpeed(this.value)">
+                <span class="speed-val" id="speedDisplay">1.00x</span>
+            </div>
+
+            <div class="control-group">
+                <button id="btn-trigger" onclick="toggleSimulation()">시뮬레이션 시작 / 일시정지</button>
+                <button onclick="resetSimulation()">리셋</button>
+            </div>
+        </div>
+
+        <div class="dashboard-grid">
+            <div class="card">
+                <h2>📊 Pure Theoretical Mass Flow <span class="hud-text" id="hud-formula-rate">Formula Line (0.00 g/s)</span></h2>
+                <div class="chart-container">
+                    <canvas id="massChart"></canvas>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>⏳ Real-Scale Hourglass Simulation 
+                    <span id="hud-mass" style="color: var(--accent-purple); font-weight: bold;">Fallen Mass: 0.00g</span>
+                </h2>
+                <div class="canvas-container">
+                    <canvas id="hourglassCanvas" width="400" height="450"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const dataset = {
+            "1":  { 0: 0, 2: 22.29, 4: 48.38, 6: 64.89, 8: 84.93, 10: 100.48 },
+            "2":  { 0: 0, 2: 23.98, 4: 49.08, 6: 63.50, 8: 84.45, 10: 100.48 },
+            "3":  { 0: 0, 2: 22.88, 4: 48.89, 6: 64.38, 8: 84.65, 10: 100.48 },
+            "4":  { 0: 0, 2: 23.50, 4: 48.99, 6: 62.88, 8: 83.83, 10: 100.48 },
+            "8":  { 0: 0, 2: 22.30, 4: 43.95, 6: 63.98, 8: 83.88, 10: 100.48 },
+            "10": { 0: 0, 2: 23.89, 4: 43.98, 6: 63.88, 8: 83.88, 10: 100.48 },
+            "11": { 0: 0, 2: 22.36, 4: 42.69, 6: 63.80, 8: 82.41, 10: 100.48 },
+            "12": { 0: 0, 2: 22.50, 4: 42.91, 6: 63.38, 8: 84.68, 10: 100.48 },
+            "13": { 0: 0, 2: 23.88, 4: 42.99, 6: 63.21, 8: 84.05, 10: 100.48 },
+            "14": { 0: 0, 2: 22.38, 4: 42.39, 6: 62.29, 8: 82.95, 10: 100.48 },
+            "15": { 0: 0, 2: 23.65, 4: 42.98, 6: 63.98, 8: 82.29, 10: 100.48 },
+            "16": { 0: 0, 2: 22.72, 4: 42.06, 6: 62.49, 8: 82.89, 10: 100.48 },
+            "17": { 0: 0, 2: 22.63, 4: 43.98, 6: 63.89, 8: 82.88, 10: 100.48 },
+            "18": { 0: 0, 2: 23.44, 4: 42.76, 6: 63.89, 8: 83.88, 10: 100.48 }
+        };
+
+        const keys = Object.keys(dataset);
+        const averages = { 0: 0, 2: 0, 4: 0, 6: 0, 8: 0, 10: 100.48 };
+        [2, 4, 6, 8].forEach(t => {
+            let sum = 0;
+            keys.forEach(k => sum += dataset[k][t]);
+            averages[t] = parseFloat((sum / keys.length).toFixed(2));
+        });
+        dataset["avg"] = averages;
+
+        let currentTrial = "avg";
+        const total_sand_mass = 100.48;
+        const total_time = 10.0;
+        let simSpeed = 1.0; // 배속 변수 기본값
+
+        function updateSpeed(val) {
+            simSpeed = parseFloat(val);
+            document.getElementById('speedDisplay').innerText = simSpeed.toFixed(2) + 'x';
+        }
+
+        function getMassAtTime(t, trial) {
+            const data = dataset[trial];
+            const timePoints = [0, 2, 4, 6, 8, 10];
+            if (t <= 0) return 0;
+            if (t >= 10) return total_sand_mass;
+            for (let i = 0; i < timePoints.length - 1; i++) {
+                let t0 = timePoints[i];
+                let t1 = timePoints[i+1];
+                if (t >= t0 && t <= t1) {
+                    let m0 = data[t0];
+                    let m1 = data[t1];
+                    return m0 + ((t - t0) / (t1 - t0)) * (m1 - m0);
+                }
+            }
+            return 0;
+        }
+
+        const ctxChart = document.getElementById('massChart').getContext('2d');
+        const massChart = new Chart(ctxChart, {
+            type: 'line',
+            data: {
+                labels: [],
+                datasets: [{
+                    label: `Fallen Mass (g)`,
+                    data: [],
+                    borderColor: '#a855f7',
+                    borderWidth: 3,
+                    pointRadius: 0,
+                    fill: false,
+                    tension: 0.1
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    x: {
+                        type: 'linear',
+                        min: 0,
+                        max: total_time,
+                        title: { display: true, text: 'Time (Seconds)', color: '#64748b' },
+                        grid: { color: 'rgba(255,255,255,0.03)' },
+                        ticks: { color: '#64748b' }
+                    },
+                    y: {
+                        min: 0,
+                        max: 110,
+                        title: { display: true, text: 'Accumulated Fallen Mass (g)', color: '#64748b' },
+                        grid: { color: 'rgba(255,255,255,0.03)' },
+                        ticks: { color: '#64748b' }
+                    }
+                },
+                plugins: { legend: { display: false } }
+            }
+        });
+
+        const canvas = document.getElementById('hourglassCanvas');
+        const ctxCanvas = canvas.getContext('2d');
+
+        function mapX(x) { return ((x + 15) / 30) * canvas.width; }
+        function mapY(y) { return canvas.height - ((y + 40) / 80) * canvas.height; }
+
+        const num_particles = 300;
+        let particles = [];
+        
+        function initParticles() {
+            particles = [];
+            for(let i=0; i<num_particles; i++) {
+                let py = 15 + Math.random() * 20;
+                let maxWidthAtY = (py - 12) * 0.7;
+                let px = (Math.random() - 0.5) * 2 * maxWidthAtY;
+                particles.push({
+                    x: px,
+                    y: py,
+                    state: 'top'
+                });
+            }
+        }
+
+        let isRunning = false;
+        let currentTime = 0;
+        const base_dt = 0.05; // 기준 시간 증가량
+        let animationId = null;
+
+        function toggleSimulation() {
+            if(isRunning) {
+                isRunning = false;
+                clearTimeout(animationId);
+                document.getElementById('btn-trigger').innerText = "시뮬레이션 재개";
+            } else {
+                isRunning = true;
+                document.getElementById('btn-trigger').innerText = "일시정지";
+                simulationLoop();
+            }
+        }
+
+        function resetSimulation() {
+            isRunning = false;
+            clearTimeout(animationId);
+            currentTime = 0;
+            
+            massChart.data.datasets[0].data = [];
+            massChart.update();
+            
+            initParticles();
+            drawCanvas(0, 0);
+            
+            document.getElementById('hud-mass').innerText = `Fallen Mass: 0.00 / ${total_sand_mass}g`;
+            document.getElementById('hud-formula-rate').innerText = `Formula Line (0.00 g/s)`;
+            document.getElementById('btn-trigger').innerText = "시뮬레이션 시작";
+        }
+
+        function changeTrial() {
+            currentTrial = document.getElementById('trialSelect').value;
+            resetSimulation();
+        }
+
+        function simulationLoop() {
+            if(!isRunning) return;
+
+            // 배속(simSpeed)을 반영하여 시간 증가량 결정
+            currentTime += (base_dt * simSpeed);
+            let current_mass = getMassAtTime(currentTime, currentTrial);
+
+            if (currentTime >= total_time) {
+                current_mass = total_sand_mass;
+                currentTime = total_time;
+                isRunning = false;
+                document.getElementById('btn-trigger').innerText = "시뮬레이션 완료";
+            }
+
+            massChart.data.datasets[0].data.push({ x: currentTime, y: current_mass });
+            massChart.update('none'); 
+
+            const targetBottomCount = Math.floor((current_mass / total_sand_mass) * num_particles);
+            let bottomCount = particles.filter(p => p.state === 'bottom').length;
+            let fallingCount = particles.filter(p => p.state === 'falling').length;
+
+            // 물리 연출 속도도 배속에 비례하게 조정
+            let moveSpeed = 0.15 * simSpeed;
+            let fallSpeed = 1.8 * simSpeed;
+
+            particles.forEach(p => {
+                if (p.state === 'top') {
+                    let dx = 0 - p.x;
+                    let dy = 11 - p.y;
+                    let dist = Math.sqrt(dx*dx + dy*dy);
+                    
+                    if (dist > 0.5) {
+                        p.x += (dx / dist) * moveSpeed;
+                        p.y += (dy / dist) * moveSpeed;
+                    }
+
+                    let maxAllowedWidth = (p.y - 11.2) * 0.72 + 0.3;
+                    if (p.y > 11.2 && Math.abs(p.x) > maxAllowedWidth) {
+                        p.x = (p.x > 0 ? 1 : -1) * maxAllowedWidth;
+                    }
+
+                    if (p.y <= 11.5 && Math.abs(p.x) <= 0.8) {
+                        if (bottomCount + fallingCount < targetBottomCount) {
+                            p.state = 'falling';
+                            p.x = (Math.random() - 0.5) * 0.4;
+                            fallingCount++;
+                        } else {
+                            p.y = 11.5 + Math.random() * 0.5;
+                            p.x = (Math.random() - 0.5) * 0.5;
+                        }
+                    }
+                }
+
+                if (p.state === 'falling') {
+                    p.y -= fallSpeed; 
+                    if (p.y <= -30 + (bottomCount * 0.05)) {
+                        p.state = 'bottom';
+                        p.x = (Math.random() - 0.5) * (2 + bottomCount * 0.06);
+                        if (p.x < -10) p.x = -10;
+                        if (p.x > 10) p.x = 10;
+                        p.y = -33 + Math.random() * (bottomCount * 0.03);
+                    }
+                }
+            });
+
+            drawCanvas(current_mass, currentTime);
+            document.getElementById('hud-mass').innerText = `Fallen Mass: ${current_mass.toFixed(2)} / ${total_sand_mass}g`;
+            
+            let currentRate = currentTime > 0 ? (current_mass / currentTime).toFixed(2) : "0.00";
+            document.getElementById('hud-formula-rate').innerText = `Formula Line (${currentRate} g/s)`;
+
+            if(isRunning) {
+                animationId = setTimeout(simulationLoop, 30);
+            }
+        }
+
+        function drawCanvas(mass, time) {
+            ctxCanvas.clearRect(0, 0, canvas.width, canvas.height);
+
+            ctxCanvas.strokeStyle = "#475569";
+            ctxCanvas.lineWidth = 4;
+            ctxCanvas.beginPath();
+            
+            ctxCanvas.moveTo(mapX(-11), mapY(26));
+            ctxCanvas.lineTo(mapX(-0.5), mapY(11));
+            ctxCanvas.lineTo(mapX(-0.5), mapY(10)); 
+            
+            ctxCanvas.moveTo(mapX(11), mapY(26));
+            ctxCanvas.lineTo(mapX(0.5), mapY(11));
+            ctxCanvas.lineTo(mapX(0.5), mapY(10));
+            
+            ctxCanvas.moveTo(mapX(-12), mapY(-33));
+            ctxCanvas.lineTo(mapX(12), mapY(-33));
+            ctxCanvas.stroke();
+
+            ctxCanvas.fillStyle = "#94a3b8";
+            ctxCanvas.font = "bold 15px monospace";
+            ctxCanvas.fillText(`Time: ${time.toFixed(2)} s`, 25, 45);
+
+            ctxCanvas.fillStyle = "#eab308";
+            for(let i=0; i<num_particles; i++) {
+                let p = particles[i];
+                ctxCanvas.beginPath();
+                ctxCanvas.arc(mapX(p.x), mapY(p.y), 2.5, 0, 2 * Math.PI);
+                ctxCanvas.fill();
+            }
+        }
+
+        initParticles();
+        drawCanvas(0, 0);
+    </script>
+</body>
+</html>
